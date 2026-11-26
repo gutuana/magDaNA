@@ -7,6 +7,15 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+from app.core import (
+    CHUNK_SIZE,
+    STRAND_LENGTH,
+    bits_per_nucleotide,
+    decode_detailed,
+    encode as encode_file,
+    simulate_detailed,
+)
+
 app = FastAPI(title="magDaNA API")
 
 MAX_UPLOAD = 50 * 1024
@@ -33,6 +42,11 @@ def get_job(job_id):
     return jobs[job_id]
 
 
+def check_rate(name, value):
+    if not 0 <= value <= 1:
+        raise HTTPException(status_code=400, detail=f"{name} must be between 0 and 1")
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
@@ -45,49 +59,75 @@ async def encode(file: UploadFile = File(...), redundancy: float = Form(0.10)):
         raise HTTPException(status_code=400, detail="File is empty")
     if len(data) > MAX_UPLOAD:
         raise HTTPException(status_code=413, detail="File is larger than 50 KB")
+    if not 0 <= redundancy <= 3:
+        raise HTTPException(status_code=400, detail="redundancy must be between 0 and 3")
+
+    strands = encode_file(data, redundancy)
     job_id = uuid.uuid4().hex[:8]
-    chunk_count = -(-len(data) // 32)
-    strand_count = int(chunk_count * (1 + redundancy))
-    total = strand_count * 140
-    jobs[job_id] = {"filename": file.filename, "data": data, "loss": 0.0}
+    digest = hashlib.sha256(data).hexdigest()
+    chunk_count = -(-len(data) // CHUNK_SIZE)
+    jobs[job_id] = {
+        "filename": file.filename or "file.bin",
+        "data": data,
+        "sha256": digest,
+        "chunk_count": chunk_count,
+        "strands": strands,
+        "reads": list(strands),  # until /api/simulate runs, the reads are perfect
+        "recovered": None,
+    }
+    total = len(strands) * STRAND_LENGTH
     return {
         "job_id": job_id,
         "filename": file.filename,
         "file_size": len(data),
         "chunk_count": chunk_count,
-        "strand_count": strand_count,
-        "strand_length": 140,
+        "strand_count": len(strands),
+        "strand_length": STRAND_LENGTH,
         "total_nucleotides": total,
-        "bits_per_nucleotide": round(len(data) * 8 / total, 3),
-        "sha256": hashlib.sha256(data).hexdigest(),
-        "preview": ["ACGT" * 35 for _ in range(min(20, strand_count))],
+        "bits_per_nucleotide": round(bits_per_nucleotide(len(data), strands), 3),
+        "sha256": digest,
+        "preview": strands[:20],
     }
 
 
 @app.post("/api/simulate")
 def simulate(req: SimulateRequest):
     job = get_job(req.job_id)
-    job["loss"] = req.loss
-    lost = round(550 * req.loss)
+    for name in ("loss", "substitution", "insertion", "deletion"):
+        check_rate(name, getattr(req, name))
+
+    pairs = simulate_detailed(
+        job["strands"], req.loss, req.substitution, req.insertion, req.deletion, req.seed
+    )
+    reads = [corrupted for _, corrupted in pairs if corrupted is not None]
+    job["reads"] = reads
+    job["recovered"] = None
+    examples = [
+        {"original": original, "corrupted": corrupted}
+        for original, corrupted in pairs
+        if corrupted is not None and corrupted != original
+    ][:5]
     return {
-        "reads_count": 550 - lost,
-        "lost_strands": lost,
-        "examples": [{"original": "ACGT" * 35, "corrupted": "ACTT" + "ACGT" * 34}],
+        "reads_count": len(reads),
+        "lost_strands": len(pairs) - len(reads),
+        "examples": examples,
     }
 
 
 @app.post("/api/decode")
 def decode(req: DecodeRequest):
     job = get_job(req.job_id)
-    digest = hashlib.sha256(job["data"]).hexdigest()
-    success = job["loss"] <= 0.08
+    result = decode_detailed(job["reads"], job["chunk_count"], len(job["data"]), job["sha256"])
+    recovered = result["data"]
+    job["recovered"] = recovered
+    success = recovered is not None
     return {
         "success": success,
-        "recovered_chunks": 500 if success else 431,
-        "chunk_count": 500,
-        "rejected_reads": 12,
-        "sha256_original": digest,
-        "sha256_recovered": digest if success else "0" * 64,
+        "recovered_chunks": result["recovered_chunks"],
+        "chunk_count": job["chunk_count"],
+        "rejected_reads": result["rejected_reads"],
+        "sha256_original": job["sha256"],
+        "sha256_recovered": hashlib.sha256(recovered).hexdigest() if success else None,
         "download_url": f"/api/download/{req.job_id}" if success else None,
     }
 
@@ -95,10 +135,13 @@ def decode(req: DecodeRequest):
 @app.get("/api/download/{job_id}")
 def download(job_id: str):
     job = get_job(job_id)
+    if job["recovered"] is None:
+        raise HTTPException(status_code=404, detail="Nothing recovered yet; run /api/decode first")
+    safe = "".join(c for c in job["filename"] if c.isalnum() or c in "._-") or "recovered.bin"
     return Response(
-        content=job["data"],
+        content=job["recovered"],
         media_type="application/octet-stream",
-        headers={"Content-Disposition": f'attachment; filename="{job["filename"]}"'},
+        headers={"Content-Disposition": f'attachment; filename="{safe}"'},
     )
 
 
