@@ -12,7 +12,7 @@ import sys
 import time
 
 from app.core import bits_per_nucleotide, decode, decode_detailed, encode, simulate
-from app.core.codec import CHUNK_SIZE
+from app.core.codec import CHUNK_SIZE, passes_screening
 
 
 def run(data, redundancy, loss, sub=0.0, ins=0.0, dele=0.0, trials=10):
@@ -45,6 +45,10 @@ def main():
     print(f"File: {len(data)} bytes, {k} chunks, {len(strands)} strands of "
           f"{len(strands[0])} nt, {bits_per_nucleotide(len(data), strands):.3f} bits/nt")
     print(f"First strand: {strands[0]}")
+
+    print("\nScreening: every strand has GC 40-60% and no letter more than 3 times in a row")
+    assert all(passes_screening(s) for s in strands), "a strand failed screening"
+    print("  OK")
 
     print("\nSanity: no errors at all")
     assert decode(strands, k, len(data)) == data, "decode with no errors failed"

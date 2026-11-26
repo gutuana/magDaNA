@@ -23,6 +23,13 @@ MAX_SEED = 2 ** (8 * SEED_BYTES)
 SOLITON_C = 0.03
 SOLITON_DELTA = 0.05
 
+# The seed is scrambled before it is written, so consecutive seeds 0, 1, 2...
+# don't all start with AAAAAAAA. Multiplying by an odd number mod 2^16 and
+# XOR-ing a constant can be undone exactly.
+_SEED_MULT = 40503
+_SEED_MULT_INV = pow(_SEED_MULT, -1, MAX_SEED)
+_SEED_XOR = 0xA5C3
+
 _rs = RSCodec(RS_BYTES)
 _BASES = "ACGT"
 _BASE_VALUE = {b: i for i, b in enumerate(_BASES)}
@@ -44,6 +51,14 @@ def dna_to_bytes(strand: str) -> bytes:
             value = (value << 2) | _BASE_VALUE[letter]
         out.append(value)
     return bytes(out)
+
+
+def scramble_seed(seed: int) -> int:
+    return ((seed * _SEED_MULT) % MAX_SEED) ^ _SEED_XOR
+
+
+def unscramble_seed(value: int) -> int:
+    return ((value ^ _SEED_XOR) * _SEED_MULT_INV) % MAX_SEED
 
 
 # ---------- Robust Soliton degree distribution ----------
@@ -79,7 +94,7 @@ def chunks_for_seed(seed: int, k: int, cdf) -> list[int]:
     return rng.sample(range(k), degree)
 
 
-# ---------- screening (turn on at the 6:00 block) ----------
+# ---------- screening ----------
 
 def passes_screening(strand: str, gc_min=0.40, gc_max=0.60, max_run=3) -> bool:
     gc = (strand.count("G") + strand.count("C")) / len(strand)
@@ -104,8 +119,12 @@ def split_chunks(data: bytes) -> list[int]:
     ]
 
 
-def encode(data: bytes, redundancy: float = 0.10, screen: bool = False) -> list[str]:
-    """Return DNA strands for `data`, with `redundancy` extra strands (0.10 = +10%)."""
+def encode(data: bytes, redundancy: float = 0.10, screen: bool = True) -> list[str]:
+    """Return DNA strands for `data`, with `redundancy` extra strands (0.10 = +10%).
+
+    With `screen`, strands that fail passes_screening() are skipped and the
+    next seed is tried. The decoder doesn't care which seeds were skipped.
+    """
     if not data:
         raise ValueError("data is empty")
     chunks = split_chunks(data)
@@ -120,7 +139,7 @@ def encode(data: bytes, redundancy: float = 0.10, screen: bool = False) -> list[
         payload = 0
         for index in chunks_for_seed(seed, k, cdf):
             payload ^= chunks[index]
-        message = seed.to_bytes(SEED_BYTES, "big") + payload.to_bytes(CHUNK_SIZE, "big")
+        message = scramble_seed(seed).to_bytes(SEED_BYTES, "big") + payload.to_bytes(CHUNK_SIZE, "big")
         strand = bytes_to_dna(bytes(_rs.encode(message)))
         seed += 1
         if screen and not passes_screening(strand):
@@ -139,7 +158,7 @@ def read_strand(read: str):
         message, _, errata = _rs.decode(dna_to_bytes(read))
     except ReedSolomonError:
         return None
-    seed = int.from_bytes(message[:SEED_BYTES], "big")
+    seed = unscramble_seed(int.from_bytes(message[:SEED_BYTES], "big"))
     payload = int.from_bytes(message[SEED_BYTES:], "big")
     return seed, payload, len(errata) > 0
 
