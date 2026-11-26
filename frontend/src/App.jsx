@@ -43,10 +43,11 @@ function App() {
   const backend = useBackendStatus()
 
   useEffect(() => {
+    if (backend.status !== 'up') return
     results()
       .then((rows) => setExperimentRows(Array.isArray(rows) ? rows : []))
-      .catch(() => setExperimentRows([]))
-  }, [])
+      .catch(() => {})
+  }, [backend.status])
 
   const usingExampleData = experimentRows.length === 0
   const chartRows = usingExampleData ? mockResults : experimentRows
