@@ -1,7 +1,7 @@
 import axios from "axios";
 import { mockHealth, mockEncode, mockSimulate, mockDecode, mockResults } from "./mock";
 
-export const USE_MOCK = true;
+export const USE_MOCK = false;
 
 const http = axios.create({ baseURL: "/api" });
 
