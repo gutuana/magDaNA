@@ -1,7 +1,7 @@
 import axios from "axios";
 import { mockHealth, mockEncode, mockSimulate, mockDecode, mockResults } from "./mock";
 
-export const USE_MOCK = true;
+export const USE_MOCK = false;
 
 const http = axios.create({ baseURL: "/api" });
 
@@ -38,6 +38,17 @@ export async function results() {
   return data;
 }
 
+export async function downloadRecovered(url, originalFile) {
+  if (USE_MOCK) return originalFile;
+  const { data } = await axios.get(url, { responseType: "blob" });
+  return data;
+}
+
 export function errorMessage(err) {
-  return err?.response?.data?.detail ?? err?.message ?? "Unknown error";
+  const detail = err?.response?.data?.detail;
+  if (typeof detail === "string") return detail;
+  if (!err?.response || err.response.status >= 500) {
+    return "Can't reach the backend. Check that it is running on port 8000.";
+  }
+  return err?.message ?? "Unknown error";
 }

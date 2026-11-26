@@ -1,7 +1,4 @@
 # magDaNA
-hackathon ASCS
-
-# magDaNA
 
 **Files that survive in DNA.** magDaNA stores any file as DNA letters (A, C, G, T) using a DNA Fountain code, damages the DNA the way real synthesis and sequencing would, and then recovers the original file byte for byte.
 
@@ -90,60 +87,12 @@ Lowest redundancy where all 20 trials recovered the file:
 
 Bits per nucleotide counts every letter of every strand (seed, payload and check bytes); primers are not included.
 
-## Realistic channel (DeSP)
-
-The sweep above uses our own simple channel: each strand is read at most once. To check the code against something closer to a real lab, we also ran it through [DeSP](https://github.com/WangLabTHU/DeSP), a published DNA storage error simulator (Yuan et al., *BMC Bioinformatics*, 2022). DeSP models synthesis, PCR, sampling and sequencing, with DeSP's default parameters:
-
-- Synthesis errors: 0.3% substitution, 0.2% insertion, 0.1% deletion per letter
-- 12 PCR cycles with amplification bias, then sampling
-- Sequencing depth around 10 reads per strand, with 0.45% substitution per letter
-
-So each strand comes back as about 10 noisy copies, some strands are never read, and a molecule with a synthesis error gets copied many times by PCR.
-
-### What the decoder does with multiple copies
-
-1. Reads with the same 8-letter seed are grouped, and the majority letter at each position is taken before Reed-Solomon decoding.
-2. Seeds confirmed by an error-free read are trusted. Seeds seen only in corrected reads are suspects until a passing check in the Gaussian elimination confirms them.
-3. Suspects with a seed above the highest trusted seed are dropped, since the encoder uses seeds in order and these come from failed corrections.
-4. The file only counts as recovered if its SHA-256 matches.
-
-### Results
-
-Test file: a 49 KB PNG image (1,533 chunks), 5 trials per setting.
-
-| Reed-Solomon bytes | Redundancy | Recovered | Bits per nucleotide |
-|---|---|---|---|
-| 2 | 15% | 1 / 5 | 1.545 |
-| 2 | 20% | 5 / 5 | 1.481 |
-| **4 (current)** | 7% | 0 / 5 | 1.573 |
-| **4 (current)** | **10%** | **5 / 5** | **1.530** |
-
-About 37% of the reads are unusable (mostly insertions and deletions, which change the strand length), but the extra copies make up for it. With 2 Reed-Solomon bytes, a strand with two wrong bytes was sometimes "corrected" into the wrong strand, which is why we moved to 4 bytes: the strands get 8 letters longer, but 10% redundancy is enough instead of 20%, so the bits per nucleotide go up overall.
-
-### Running it
-
-DeSP is not part of this repo. Clone it into a folder **outside** `magDaNA`, and don't install its `requirements.txt` (it pins old package versions). Our backend venv already has the `numpy` it needs.
-
-```bash
-git clone https://github.com/WangLabTHU/DeSP ../DeSP
-cd backend
-.venv/bin/python desp_test.py ../../DeSP path/to/file.png 0.1
-```
-
-Windows (PowerShell), from `backend\`:
-
-```powershell
-.\.venv\Scripts\python.exe desp_test.py D:\univer\DeSP "C:\path\to\file.png" 0.1
-```
-
-Arguments: the DeSP folder, the file to encode (optional, default is 16 KB of random bytes) and the redundancy (optional, default 0.3). It runs 5 trials and prints how many recovered the file. Each trial takes about 10 seconds for a 50 KB file.
-
 ## Project structure
 
 | Folder | What's in it | Owner |
 |---|---|---|
 | `frontend/` | React + Vite web app | Ana |
-| `backend/` | FastAPI server, encoder, decoder and channel (`app/core/`), plus `test_milestone1.py` and `desp_test.py` | Mădălina |
+| `backend/` | FastAPI server, encoder, decoder and channel (`app/core/`) | Mădălina |
 | `experiments/` | Sweep script and results | Ana |
 | `docs/api-contract.md` | The API agreed between frontend and backend | both |
 
