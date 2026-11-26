@@ -38,6 +38,12 @@ export async function results() {
   return data;
 }
 
+export async function downloadRecovered(url, originalFile) {
+  if (USE_MOCK) return originalFile;
+  const { data } = await axios.get(url, { responseType: "blob" });
+  return data;
+}
+
 export function errorMessage(err) {
   return err?.response?.data?.detail ?? err?.message ?? "Unknown error";
 }

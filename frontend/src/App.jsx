@@ -7,7 +7,8 @@ import EncodeResults from './components/EncodeResults.jsx'
 import ErrorSettings from './components/ErrorSettings.jsx'
 import SimulateResults from './components/SimulateResults.jsx'
 import DecodeResults from './components/DecodeResults.jsx'
-import { decode, encode, errorMessage, simulate } from './api.js'
+import RecoveredFile from './components/RecoveredFile.jsx'
+import { decode, downloadRecovered, encode, errorMessage, simulate } from './api.js'
 import { MAX_FILE_SIZE } from './format.js'
 import './App.css'
 
@@ -31,6 +32,7 @@ function App() {
   const [decodeResult, setDecodeResult] = useState(null)
   const [decoding, setDecoding] = useState(false)
   const [decodeError, setDecodeError] = useState(null)
+  const [recoveredUrl, setRecoveredUrl] = useState(null)
 
   const redundancyValid = redundancy !== '' && redundancy >= 0 && redundancy <= 300
   const canEncode = file !== null && file.size <= MAX_FILE_SIZE && redundancyValid
@@ -38,6 +40,8 @@ function App() {
   const canCorrupt = encodeResult !== null && errorSettings.seed !== ''
 
   function clearDecode() {
+    if (recoveredUrl) URL.revokeObjectURL(recoveredUrl)
+    setRecoveredUrl(null)
     setDecodeResult(null)
     setDecodeError(null)
   }
@@ -63,7 +67,13 @@ function App() {
     setDecoding(true)
     clearDecode()
     try {
-      setDecodeResult(await decode({ job_id: encodeResult.job_id, loss: errorSettings.loss / 100 }))
+      const result = await decode({ job_id: encodeResult.job_id, loss: errorSettings.loss / 100 })
+      if (result.success) {
+        const blob = await downloadRecovered(result.download_url, file)
+        const typed = new Blob([blob], { type: file.type || 'application/octet-stream' })
+        setRecoveredUrl(URL.createObjectURL(typed))
+      }
+      setDecodeResult(result)
     } catch (err) {
       setDecodeError(errorMessage(err))
     } finally {
@@ -185,6 +195,13 @@ function App() {
           )}
           {decodeError && <p className="error-box">{decodeError}</p>}
           {decodeResult && <DecodeResults result={decodeResult} />}
+          {recoveredUrl && (
+            <RecoveredFile
+              originalUrl={previewUrl}
+              recoveredUrl={recoveredUrl}
+              filename={encodeResult.filename}
+            />
+          )}
         </Section>
       </main>
     </>
