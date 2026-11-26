@@ -1,22 +1,32 @@
-import { bestScore, errorLabel, sortRows, trimPercent } from '../experiments.js'
+import { bestPerSetting, errorLabel, sortRows, trimPercent } from '../experiments.js'
 
 function ResultsTable({ rows }) {
-  const best = bestScore(rows)
+  const scores = bestPerSetting(rows)
+  const bestRows = new Set(scores.map((score) => score.best).filter(Boolean))
 
   return (
     <div className="results-table-block">
-      {best && (
-        <div className="best-score">
-          <span className="highlight-value">{best.bits_per_nucleotide}</span>
-          <div>
-            <span className="highlight-label">bits per nucleotide with zero decode errors</span>
-            <p className="field-hint">
-              Best setting: {trimPercent(best.redundancy)} redundancy, {errorLabel(best)}, all{' '}
-              {best.trials} trials recovered.
-            </p>
-          </div>
+      <div className="scores">
+        <span className="stat-label">
+          Bits per nucleotide with zero decode errors (lowest redundancy where every trial recovered
+          the file)
+        </span>
+        <div className="score-tiles">
+          {scores.map(({ label, best }) => (
+            <div key={label} className="score-tile">
+              <span className="score-setting">{label}</span>
+              {best ? (
+                <>
+                  <span className="score-value">{best.bits_per_nucleotide}</span>
+                  <span className="score-detail">at {trimPercent(best.redundancy)} redundancy</span>
+                </>
+              ) : (
+                <span className="score-detail">No tested redundancy recovered every trial</span>
+              )}
+            </div>
+          ))}
         </div>
-      )}
+      </div>
 
       <div className="table-scroll">
         <table className="results-table">
@@ -33,7 +43,7 @@ function ResultsTable({ rows }) {
             {sortRows(rows).map((row, i) => {
               const perfect = row.successes === row.trials
               return (
-                <tr key={i} className={row === best ? 'best-row' : ''}>
+                <tr key={i} className={bestRows.has(row) ? 'best-row' : ''}>
                   <td>{errorLabel(row)}</td>
                   <td className="num">{trimPercent(row.redundancy)}</td>
                   <td className="num">{row.bits_per_nucleotide}</td>

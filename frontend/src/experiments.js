@@ -33,10 +33,17 @@ export function sortRows(rows) {
   )
 }
 
-export function bestScore(rows) {
-  const perfect = rows.filter((row) => row.trials > 0 && row.successes === row.trials)
-  if (perfect.length === 0) return null
-  return perfect.reduce((best, row) =>
-    row.bits_per_nucleotide > best.bits_per_nucleotide ? row : best,
-  )
+export function bestPerSetting(rows) {
+  const groups = new Map()
+  for (const row of rows) {
+    const label = errorLabel(row)
+    if (!groups.has(label)) groups.set(label, [])
+    groups.get(label).push(row)
+  }
+  return [...groups.entries()].map(([label, group]) => {
+    const perfect = group
+      .filter((row) => row.trials > 0 && row.successes === row.trials)
+      .sort((a, b) => a.redundancy - b.redundancy)
+    return { label, best: perfect[0] ?? null }
+  })
 }

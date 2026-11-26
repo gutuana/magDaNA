@@ -653,19 +653,43 @@ button.button {
   margin-top: 24px;
 }
 
-.best-score {
+.scores {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  padding: 16px 20px;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.score-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.score-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
   border-radius: 12px;
   background: var(--accent-bg);
   border: 1px solid var(--accent-border);
 }
 
-.best-score .field-hint {
-  margin-top: 4px;
+.score-setting {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.score-value {
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--accent);
+}
+
+.score-detail {
+  font-size: 14px;
+  color: var(--text-h);
 }
 
 .table-scroll {
