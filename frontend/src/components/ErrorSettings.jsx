@@ -13,26 +13,26 @@ const SLIDERS = [
     label: 'Substitution',
     hint: 'A letter is read as a different letter.',
     max: 5,
-    step: 0.1,
+    step: 0.05,
   },
   {
     key: 'insertion',
     label: 'Insertion',
     hint: 'An extra letter appears in a read.',
     max: 5,
-    step: 0.1,
+    step: 0.05,
   },
   {
     key: 'deletion',
     label: 'Deletion',
     hint: 'A letter goes missing from a read.',
     max: 5,
-    step: 0.1,
+    step: 0.05,
   },
 ]
 
 function formatPercent(value, step) {
-  return `${value.toFixed(step < 1 ? 1 : 0)}%`
+  return `${Number(value.toFixed(step < 1 ? 2 : 0))}%`
 }
 
 function ErrorSettings({ settings, onChange, onCorrupt, canCorrupt, corrupting }) {

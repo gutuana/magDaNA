@@ -51,7 +51,7 @@ function UploadForm({
           onChange={handleRedundancy}
         />
         <p className="field-hint">
-          Extra strands added so the file survives errors. 10% is a good start.
+          Extra strands added so the file survives errors. 30% recovers every time with light errors.
         </p>
       </div>
 
