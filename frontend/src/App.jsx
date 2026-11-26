@@ -2,11 +2,19 @@ import { useState } from 'react'
 import Header from './components/Header.jsx'
 import Section from './components/Section.jsx'
 import UploadForm from './components/UploadForm.jsx'
+import ImagePreview from './components/ImagePreview.jsx'
 import './App.css'
 
 function App() {
   const [file, setFile] = useState(null)
   const [redundancy, setRedundancy] = useState(10)
+  const [previewUrl, setPreviewUrl] = useState(null)
+
+  function handleFileChange(newFile) {
+    if (previewUrl) URL.revokeObjectURL(previewUrl)
+    setFile(newFile)
+    setPreviewUrl(newFile?.type.startsWith('image/') ? URL.createObjectURL(newFile) : null)
+  }
 
   return (
     <>
@@ -19,10 +27,11 @@ function App() {
         >
           <UploadForm
             file={file}
-            onFileChange={setFile}
+            onFileChange={handleFileChange}
             redundancy={redundancy}
             onRedundancyChange={setRedundancy}
           />
+          {previewUrl && <ImagePreview src={previewUrl} caption="Original" />}
         </Section>
         <Section
           step={2}
