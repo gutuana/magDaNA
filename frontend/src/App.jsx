@@ -1,8 +1,13 @@
+import { useState } from 'react'
 import Header from './components/Header.jsx'
 import Section from './components/Section.jsx'
+import UploadForm from './components/UploadForm.jsx'
 import './App.css'
 
 function App() {
+  const [file, setFile] = useState(null)
+  const [redundancy, setRedundancy] = useState(10)
+
   return (
     <>
       <Header />
@@ -12,7 +17,12 @@ function App() {
           title="Upload"
           description="Pick a file and choose how much redundancy to add."
         >
-          <p className="placeholder">File picker and redundancy input go here.</p>
+          <UploadForm
+            file={file}
+            onFileChange={setFile}
+            redundancy={redundancy}
+            onRedundancyChange={setRedundancy}
+          />
         </Section>
         <Section
           step={2}
