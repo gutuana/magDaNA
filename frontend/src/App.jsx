@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Header from './components/Header.jsx'
 import Section from './components/Section.jsx'
 import UploadForm from './components/UploadForm.jsx'
@@ -8,7 +8,9 @@ import ErrorSettings from './components/ErrorSettings.jsx'
 import SimulateResults from './components/SimulateResults.jsx'
 import DecodeResults from './components/DecodeResults.jsx'
 import RecoveredFile from './components/RecoveredFile.jsx'
-import { decode, downloadRecovered, encode, errorMessage, simulate } from './api.js'
+import ResultsChart from './components/ResultsChart.jsx'
+import { decode, downloadRecovered, encode, errorMessage, results, simulate } from './api.js'
+import { mockResults } from './mock.js'
 import { MAX_FILE_SIZE } from './format.js'
 import './App.css'
 
@@ -33,6 +35,16 @@ function App() {
   const [decoding, setDecoding] = useState(false)
   const [decodeError, setDecodeError] = useState(null)
   const [recoveredUrl, setRecoveredUrl] = useState(null)
+  const [experimentRows, setExperimentRows] = useState([])
+
+  useEffect(() => {
+    results()
+      .then((rows) => setExperimentRows(Array.isArray(rows) ? rows : []))
+      .catch(() => setExperimentRows([]))
+  }, [])
+
+  const usingExampleData = experimentRows.length === 0
+  const chartRows = usingExampleData ? mockResults : experimentRows
 
   const redundancyValid = redundancy !== '' && redundancy >= 0 && redundancy <= 300
   const canEncode = file !== null && file.size <= MAX_FILE_SIZE && redundancyValid
@@ -202,6 +214,18 @@ function App() {
               filename={encodeResult.filename}
             />
           )}
+        </Section>
+        <Section
+          step={5}
+          title="Experiment results"
+          description="How often the file comes back perfectly at each redundancy level."
+        >
+          {usingExampleData && (
+            <p className="example-note">
+              Example data. The real numbers appear here once the experiment sweep has run.
+            </p>
+          )}
+          <ResultsChart rows={chartRows} />
         </Section>
       </main>
     </>
