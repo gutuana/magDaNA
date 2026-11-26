@@ -1,3 +1,4 @@
+import Spinner from './Spinner.jsx'
 import { MAX_FILE_SIZE, formatSize } from '../format.js'
 
 function UploadForm({
@@ -61,7 +62,13 @@ function UploadForm({
           onClick={onEncode}
           disabled={!canEncode || encoding}
         >
-          {encoding ? 'Encoding…' : 'Encode to DNA'}
+          {encoding ? (
+            <>
+              <Spinner /> Encoding…
+            </>
+          ) : (
+            'Encode to DNA'
+          )}
         </button>
       </div>
     </div>
