@@ -4,6 +4,7 @@ import Section from './components/Section.jsx'
 import UploadForm from './components/UploadForm.jsx'
 import ImagePreview from './components/ImagePreview.jsx'
 import EncodeResults from './components/EncodeResults.jsx'
+import ErrorSettings from './components/ErrorSettings.jsx'
 import { encode, errorMessage } from './api.js'
 import { MAX_FILE_SIZE } from './format.js'
 import './App.css'
@@ -15,6 +16,13 @@ function App() {
   const [encodeResult, setEncodeResult] = useState(null)
   const [encoding, setEncoding] = useState(false)
   const [encodeError, setEncodeError] = useState(null)
+  const [errorSettings, setErrorSettings] = useState({
+    loss: 5,
+    substitution: 0.5,
+    insertion: 0.1,
+    deletion: 0.1,
+    seed: 1,
+  })
 
   const redundancyValid = redundancy !== '' && redundancy >= 0 && redundancy <= 300
   const canEncode = file !== null && file.size <= MAX_FILE_SIZE && redundancyValid
@@ -87,7 +95,7 @@ function App() {
           title="Simulate errors"
           description="Lose strands and add mutations like a real lab would."
         >
-          <p className="placeholder">Error sliders and corrupted reads go here.</p>
+          <ErrorSettings settings={errorSettings} onChange={setErrorSettings} />
         </Section>
         <Section
           step={4}
