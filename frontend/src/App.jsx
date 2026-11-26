@@ -6,7 +6,8 @@ import ImagePreview from './components/ImagePreview.jsx'
 import EncodeResults from './components/EncodeResults.jsx'
 import ErrorSettings from './components/ErrorSettings.jsx'
 import SimulateResults from './components/SimulateResults.jsx'
-import { encode, errorMessage, simulate } from './api.js'
+import DecodeResults from './components/DecodeResults.jsx'
+import { decode, encode, errorMessage, simulate } from './api.js'
 import { MAX_FILE_SIZE } from './format.js'
 import './App.css'
 
@@ -27,15 +28,24 @@ function App() {
   const [simulateResult, setSimulateResult] = useState(null)
   const [simulating, setSimulating] = useState(false)
   const [simulateError, setSimulateError] = useState(null)
+  const [decodeResult, setDecodeResult] = useState(null)
+  const [decoding, setDecoding] = useState(false)
+  const [decodeError, setDecodeError] = useState(null)
 
   const redundancyValid = redundancy !== '' && redundancy >= 0 && redundancy <= 300
   const canEncode = file !== null && file.size <= MAX_FILE_SIZE && redundancyValid
 
   const canCorrupt = encodeResult !== null && errorSettings.seed !== ''
 
+  function clearDecode() {
+    setDecodeResult(null)
+    setDecodeError(null)
+  }
+
   function clearSimulate() {
     setSimulateResult(null)
     setSimulateError(null)
+    clearDecode()
   }
 
   function clearEncode() {
@@ -47,6 +57,18 @@ function App() {
   function handleErrorSettingsChange(settings) {
     setErrorSettings(settings)
     clearSimulate()
+  }
+
+  async function handleDecode() {
+    setDecoding(true)
+    clearDecode()
+    try {
+      setDecodeResult(await decode({ job_id: encodeResult.job_id, loss: errorSettings.loss / 100 }))
+    } catch (err) {
+      setDecodeError(errorMessage(err))
+    } finally {
+      setDecoding(false)
+    }
   }
 
   async function handleCorrupt() {
@@ -150,7 +172,19 @@ function App() {
           title="Decode results"
           description="Try to recover the original file from the damaged DNA."
         >
-          <p className="placeholder">Recovery result and decoded file go here.</p>
+          <button
+            type="button"
+            className="button primary"
+            onClick={handleDecode}
+            disabled={!simulateResult || decoding}
+          >
+            {decoding ? 'Decoding…' : 'Decode'}
+          </button>
+          {!simulateResult && !decoding && (
+            <p className="field-hint button-hint">Corrupt the DNA first.</p>
+          )}
+          {decodeError && <p className="error-box">{decodeError}</p>}
+          {decodeResult && <DecodeResults result={decodeResult} />}
         </Section>
       </main>
     </>
