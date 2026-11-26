@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+node_modules/
+dist/
+.vite/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+experiments/results/*.csv
