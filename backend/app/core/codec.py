@@ -163,6 +163,16 @@ def read_strand(read: str):
     return seed, payload, len(errata) > 0
 
 
+def _consensus(group: list[str]) -> str:
+    """Majority letter at each position of equal-length reads."""
+    if len(group) == 1:
+        return group[0]
+    out = []
+    for letters in zip(*group):
+        out.append(max("ACGT", key=letters.count))
+    return "".join(out)
+
+
 def _eliminate(rows):
     """Gaussian elimination over XOR.
 
@@ -217,38 +227,62 @@ def _solve(pivots, k):
     return values
 
 
-def decode_detailed(reads: list[str], chunk_count: int, file_size: int,
-                    sha256: str | None = None, max_rounds: int = 50) -> dict:
-    """Decode reads back into the file.
-
-    If `sha256` (hex) is given, a result whose hash doesn't match counts as a
-    failure, so a wrong file is never reported as recovered.
-    Returns {"data": bytes or None, "recovered_chunks": int, "rejected_reads": int}.
-    """
-    k = chunk_count
+def collect_rows(reads: list[str], k: int):
+    """Reads -> one equation per seed: (rows, suspect, weight, seeds, rejected)."""
     cdf = robust_soliton_cdf(k)
-    clean, corrected = {}, {}
+    # Real sequencing gives several copies of each strand. Group reads by their
+    # first 8 letters (the seed), take the majority letter at every position,
+    # and RS-decode that consensus. Each group votes with its size.
+    groups = {}
     rejected = 0
     for read in reads:
-        parsed = read_strand(read)
-        if parsed is None:
+        if len(read) != STRAND_LENGTH or any(b not in _BASE_VALUE for b in read):
             rejected += 1
             continue
+        groups.setdefault(read[:SEED_BYTES * 4], []).append(read)
+
+    clean, corrected = {}, {}
+    for group in groups.values():
+        parsed = read_strand(_consensus(group))
+        if parsed is None:
+            rejected += len(group)
+            continue
         seed, payload, was_corrected = parsed
-        (corrected if was_corrected else clean).setdefault(seed, payload)
+        votes = (corrected if was_corrected else clean).setdefault(seed, {})
+        votes[payload] = votes.get(payload, 0) + len(group)
 
-    # Reads that needed no RS correction are trusted, so they go in first.
-    # A 2-byte RS code sometimes "fixes" a read into the wrong strand, so the
-    # corrected reads are suspects until a passing check confirms them.
-    rows, suspect = [], []
-    for group, is_suspect in ((clean, False), (corrected, True)):
-        for seed, payload in group.items():
-            mask = 0
-            for index in chunks_for_seed(seed, k, cdf):
-                mask |= 1 << index
-            rows.append((mask, payload))
-            suspect.append(is_suspect)
+    # Reads that needed no RS correction are trusted. A 2-byte RS code sometimes
+    # "fixes" a read into the wrong strand, so seeds seen only in corrected reads
+    # are suspects until a passing check confirms them. Suspects with fewer
+    # votes go last, so they tend to become checks rather than pivots.
+    # Seeds are used in order from 0, so a trusted read tells us the highest seed
+    # in use. A suspect with a seed above that comes from a failed correction.
+    max_seed = max(clean, default=MAX_SEED)
+    entries = []
+    for seed, votes in clean.items():
+        payload = max(votes, key=votes.get)
+        entries.append((False, -votes[payload], seed, payload))
+    for seed, votes in corrected.items():
+        if seed in clean or seed > max_seed:
+            continue
+        payload = max(votes, key=votes.get)
+        entries.append((True, -votes[payload], seed, payload))
+    entries.sort(key=lambda e: (e[0], e[1]))
 
+    rows, suspect, weight = [], [], []
+    for is_suspect, neg_votes, seed, payload in entries:
+        mask = 0
+        for index in chunks_for_seed(seed, k, cdf):
+            mask |= 1 << index
+        rows.append((mask, payload))
+        suspect.append(is_suspect)
+        weight.append(-neg_votes)
+    seeds = [e[2] for e in entries]
+    return rows, suspect, weight, seeds, rejected
+
+
+def _decode_rows(rows, suspect, weight, k, file_size, sha256, max_rounds):
+    """Elimination with suspect cleanup. Returns (data or None, recovered_chunks)."""
     confirmed, dropped = set(), set()
     data, recovered = None, 0
     for _ in range(max_rounds):
@@ -281,7 +315,9 @@ def decode_detailed(reads: list[str], chunk_count: int, file_size: int,
                 for cands in failing:
                     for c in cands:
                         count[c] = count.get(c, 0) + 1
-                dropped.add(max(count, key=count.get))
+                # Drop the worst few at once: most failed checks, fewest votes.
+                worst = sorted(count, key=lambda c: (-count[c], weight[c]))
+                dropped.update(worst[:1])
             continue
 
         values = _solve(pivots, k)
@@ -303,6 +339,31 @@ def decode_detailed(reads: list[str], chunk_count: int, file_size: int,
             break
         dropped |= unconfirmed
 
+    return data, recovered
+
+
+def decode_detailed(reads: list[str], chunk_count: int, file_size: int,
+                    sha256: str | None = None, max_rounds: int = 200) -> dict:
+    """Decode reads back into the file.
+
+    If `sha256` (hex) is given, a result whose hash doesn't match counts as a
+    failure, so a wrong file is never reported as recovered.
+    Returns {"data": bytes or None, "recovered_chunks": int, "rejected_reads": int}.
+    """
+    k = chunk_count
+    rows, suspect, weight, _, rejected = collect_rows(reads, k)
+
+    # First try without suspects backed by a single read (most failed
+    # corrections look like that); add them only if the rest isn't enough.
+    keep = [i for i in range(len(rows)) if not (suspect[i] and weight[i] < 2)]
+    data, recovered = None, 0
+    tiers = [keep, list(range(len(rows)))] if len(keep) < len(rows) else [keep]
+    for tier in tiers:
+        data, got = _decode_rows([rows[i] for i in tier], [suspect[i] for i in tier],
+                                 [weight[i] for i in tier], k, file_size, sha256, max_rounds)
+        recovered = max(recovered, got)
+        if data is not None:
+            break
     return {"data": data, "recovered_chunks": recovered, "rejected_reads": rejected}
 
 
