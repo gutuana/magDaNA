@@ -9,6 +9,7 @@ import SimulateResults from './components/SimulateResults.jsx'
 import DecodeResults from './components/DecodeResults.jsx'
 import RecoveredFile from './components/RecoveredFile.jsx'
 import ResultsChart from './components/ResultsChart.jsx'
+import ResultsTable from './components/ResultsTable.jsx'
 import { decode, downloadRecovered, encode, errorMessage, results, simulate } from './api.js'
 import { mockResults } from './mock.js'
 import { MAX_FILE_SIZE } from './format.js'
@@ -226,6 +227,7 @@ function App() {
             </p>
           )}
           <ResultsChart rows={chartRows} />
+          <ResultsTable rows={chartRows} />
         </Section>
       </main>
     </>

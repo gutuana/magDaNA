@@ -3,7 +3,7 @@ export const SERIES_COLORS = {
   dark: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'],
 }
 
-function trimPercent(fraction) {
+export function trimPercent(fraction) {
   return `${Number((fraction * 100).toFixed(2))}%`
 }
 
@@ -25,4 +25,18 @@ export function buildChart(rows) {
   }
   const points = [...byRedundancy.values()].sort((a, b) => a.redundancy - b.redundancy)
   return { labels, points }
+}
+
+export function sortRows(rows) {
+  return [...rows].sort(
+    (a, b) => errorLabel(a).localeCompare(errorLabel(b)) || a.redundancy - b.redundancy,
+  )
+}
+
+export function bestScore(rows) {
+  const perfect = rows.filter((row) => row.trials > 0 && row.successes === row.trials)
+  if (perfect.length === 0) return null
+  return perfect.reduce((best, row) =>
+    row.bits_per_nucleotide > best.bits_per_nucleotide ? row : best,
+  )
 }
