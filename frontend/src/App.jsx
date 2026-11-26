@@ -5,7 +5,8 @@ import UploadForm from './components/UploadForm.jsx'
 import ImagePreview from './components/ImagePreview.jsx'
 import EncodeResults from './components/EncodeResults.jsx'
 import ErrorSettings from './components/ErrorSettings.jsx'
-import { encode, errorMessage } from './api.js'
+import SimulateResults from './components/SimulateResults.jsx'
+import { encode, errorMessage, simulate } from './api.js'
 import { MAX_FILE_SIZE } from './format.js'
 import './App.css'
 
@@ -23,13 +24,50 @@ function App() {
     deletion: 0.1,
     seed: 1,
   })
+  const [simulateResult, setSimulateResult] = useState(null)
+  const [simulating, setSimulating] = useState(false)
+  const [simulateError, setSimulateError] = useState(null)
 
   const redundancyValid = redundancy !== '' && redundancy >= 0 && redundancy <= 300
   const canEncode = file !== null && file.size <= MAX_FILE_SIZE && redundancyValid
 
+  const canCorrupt = encodeResult !== null && errorSettings.seed !== ''
+
+  function clearSimulate() {
+    setSimulateResult(null)
+    setSimulateError(null)
+  }
+
   function clearEncode() {
     setEncodeResult(null)
     setEncodeError(null)
+    clearSimulate()
+  }
+
+  function handleErrorSettingsChange(settings) {
+    setErrorSettings(settings)
+    clearSimulate()
+  }
+
+  async function handleCorrupt() {
+    setSimulating(true)
+    clearSimulate()
+    try {
+      setSimulateResult(
+        await simulate({
+          job_id: encodeResult.job_id,
+          loss: errorSettings.loss / 100,
+          substitution: errorSettings.substitution / 100,
+          insertion: errorSettings.insertion / 100,
+          deletion: errorSettings.deletion / 100,
+          seed: errorSettings.seed,
+        }),
+      )
+    } catch (err) {
+      setSimulateError(errorMessage(err))
+    } finally {
+      setSimulating(false)
+    }
   }
 
   function handleFileChange(newFile) {
@@ -95,7 +133,17 @@ function App() {
           title="Simulate errors"
           description="Lose strands and add mutations like a real lab would."
         >
-          <ErrorSettings settings={errorSettings} onChange={setErrorSettings} />
+          <ErrorSettings
+            settings={errorSettings}
+            onChange={handleErrorSettingsChange}
+            onCorrupt={handleCorrupt}
+            canCorrupt={canCorrupt}
+            corrupting={simulating}
+          />
+          {simulateError && <p className="error-box">{simulateError}</p>}
+          {simulateResult && (
+            <SimulateResults result={simulateResult} />
+          )}
         </Section>
         <Section
           step={4}

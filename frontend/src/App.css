@@ -407,3 +407,67 @@ button.button {
 .seed-field {
   flex: none;
 }
+
+.button-hint {
+  margin-top: 8px;
+}
+
+.simulate-results {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.stat-value small {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.read-comparison {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.read-label {
+  width: 8ch;
+  color: var(--text);
+  user-select: none;
+}
+
+.gap {
+  color: var(--text);
+}
+
+.mark {
+  border-radius: 3px;
+  color: var(--text-h);
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
+.legend .mark {
+  padding: 0 4px;
+}
+
+.mark-substitution {
+  background: rgba(227, 179, 65, 0.55);
+}
+
+.mark-insertion {
+  background: rgba(63, 185, 80, 0.55);
+}
+
+.mark-deletion {
+  background: rgba(248, 81, 73, 0.55);
+}
+
+.legend .mark-substitution,
+.legend .mark-insertion,
+.legend .mark-deletion {
+  color: var(--text-h);
+}

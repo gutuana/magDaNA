@@ -33,7 +33,7 @@ function formatPercent(value, step) {
   return `${value.toFixed(step < 1 ? 1 : 0)}%`
 }
 
-function ErrorSettings({ settings, onChange }) {
+function ErrorSettings({ settings, onChange, onCorrupt, canCorrupt, corrupting }) {
   function update(key, value) {
     onChange({ ...settings, [key]: value })
   }
@@ -80,6 +80,20 @@ function ErrorSettings({ settings, onChange }) {
           }
         />
         <p className="field-hint">The same seed gives the same errors, so runs can be repeated.</p>
+      </div>
+
+      <div>
+        <button
+          type="button"
+          className="button primary"
+          onClick={onCorrupt}
+          disabled={!canCorrupt || corrupting}
+        >
+          {corrupting ? 'Corrupting…' : 'Corrupt it'}
+        </button>
+        {!canCorrupt && !corrupting && (
+          <p className="field-hint button-hint">Encode a file first.</p>
+        )}
       </div>
     </div>
   )
