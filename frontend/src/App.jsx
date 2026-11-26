@@ -20,16 +20,16 @@ import './App.css'
 
 function App() {
   const [file, setFile] = useState(null)
-  const [redundancy, setRedundancy] = useState(10)
+  const [redundancy, setRedundancy] = useState(30)
   const [previewUrl, setPreviewUrl] = useState(null)
   const [encodeResult, setEncodeResult] = useState(null)
   const [encoding, setEncoding] = useState(false)
   const [encodeError, setEncodeError] = useState(null)
   const [errorSettings, setErrorSettings] = useState({
-    loss: 5,
-    substitution: 0.5,
-    insertion: 0.1,
-    deletion: 0.1,
+    loss: 2,
+    substitution: 0.1,
+    insertion: 0.05,
+    deletion: 0.05,
     seed: 1,
   })
   const [simulateResult, setSimulateResult] = useState(null)
