@@ -1,4 +1,5 @@
 import { formatNumber, formatSize } from '../format.js'
+import StrandPreview from './StrandPreview.jsx'
 
 function Stat({ label, value }) {
   return (
@@ -26,6 +27,7 @@ function EncodeResults({ result }) {
         <span className="stat-label">SHA-256 of the original file</span>
         <code>{result.sha256}</code>
       </div>
+      <StrandPreview strands={result.preview} total={result.strand_count} />
     </div>
   )
 }
