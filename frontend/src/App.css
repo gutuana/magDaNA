@@ -734,3 +734,77 @@ button.button {
     color: #1a7f37;
   }
 }
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin: 24px 32px 0;
+  padding: 14px 18px;
+  border-radius: 12px;
+  font-size: 15px;
+  color: var(--text-h);
+
+  @media (max-width: 1024px) {
+    margin: 16px 20px 0;
+  }
+}
+
+.banner-info {
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-border);
+}
+
+.banner-error {
+  background: rgba(248, 81, 73, 0.1);
+  border: 1px solid rgba(248, 81, 73, 0.6);
+}
+
+.banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.banner-command {
+  display: block;
+  white-space: nowrap;
+  overflow-x: auto;
+  font-size: 13px;
+}
+
+.banner-hint {
+  font-size: 13px;
+  color: var(--text);
+}
+
+button.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2s;
+  }
+}

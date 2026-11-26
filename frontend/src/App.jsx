@@ -12,6 +12,9 @@ import ResultsChart from './components/ResultsChart.jsx'
 import ResultsTable from './components/ResultsTable.jsx'
 import { decode, downloadRecovered, encode, errorMessage, results, simulate } from './api.js'
 import { mockResults } from './mock.js'
+import { useBackendStatus } from './useBackendStatus.js'
+import BackendBanner from './components/BackendBanner.jsx'
+import Spinner from './components/Spinner.jsx'
 import { MAX_FILE_SIZE } from './format.js'
 import './App.css'
 
@@ -37,6 +40,7 @@ function App() {
   const [decodeError, setDecodeError] = useState(null)
   const [recoveredUrl, setRecoveredUrl] = useState(null)
   const [experimentRows, setExperimentRows] = useState([])
+  const backend = useBackendStatus()
 
   useEffect(() => {
     results()
@@ -142,6 +146,7 @@ function App() {
   return (
     <>
       <Header />
+      <BackendBanner status={backend.status} onRetry={backend.check} />
       <main className="sections">
         <Section
           step={1}
@@ -201,7 +206,13 @@ function App() {
             onClick={handleDecode}
             disabled={!simulateResult || decoding}
           >
-            {decoding ? 'Decoding…' : 'Decode'}
+            {decoding ? (
+              <>
+                <Spinner /> Decoding…
+              </>
+            ) : (
+              'Decode'
+            )}
           </button>
           {!simulateResult && !decoding && (
             <p className="field-hint button-hint">Corrupt the DNA first.</p>

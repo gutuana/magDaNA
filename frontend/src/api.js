@@ -45,5 +45,10 @@ export async function downloadRecovered(url, originalFile) {
 }
 
 export function errorMessage(err) {
-  return err?.response?.data?.detail ?? err?.message ?? "Unknown error";
+  const detail = err?.response?.data?.detail;
+  if (typeof detail === "string") return detail;
+  if (!err?.response || err.response.status >= 500) {
+    return "Can't reach the backend. Check that it is running on port 8000.";
+  }
+  return err?.message ?? "Unknown error";
 }

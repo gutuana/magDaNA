@@ -1,3 +1,5 @@
+import Spinner from './Spinner.jsx'
+
 const SLIDERS = [
   {
     key: 'loss',
@@ -89,7 +91,13 @@ function ErrorSettings({ settings, onChange, onCorrupt, canCorrupt, corrupting }
           onClick={onCorrupt}
           disabled={!canCorrupt || corrupting}
         >
-          {corrupting ? 'Corrupting…' : 'Corrupt it'}
+          {corrupting ? (
+            <>
+              <Spinner /> Corrupting…
+            </>
+          ) : (
+            'Corrupt it'
+          )}
         </button>
         {!canCorrupt && !corrupting && (
           <p className="field-hint button-hint">Encode a file first.</p>
