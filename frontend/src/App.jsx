@@ -3,17 +3,49 @@ import Header from './components/Header.jsx'
 import Section from './components/Section.jsx'
 import UploadForm from './components/UploadForm.jsx'
 import ImagePreview from './components/ImagePreview.jsx'
+import EncodeResults from './components/EncodeResults.jsx'
+import { encode, errorMessage } from './api.js'
+import { MAX_FILE_SIZE } from './format.js'
 import './App.css'
 
 function App() {
   const [file, setFile] = useState(null)
   const [redundancy, setRedundancy] = useState(10)
   const [previewUrl, setPreviewUrl] = useState(null)
+  const [encodeResult, setEncodeResult] = useState(null)
+  const [encoding, setEncoding] = useState(false)
+  const [encodeError, setEncodeError] = useState(null)
+
+  const redundancyValid = redundancy !== '' && redundancy >= 0 && redundancy <= 300
+  const canEncode = file !== null && file.size <= MAX_FILE_SIZE && redundancyValid
+
+  function clearEncode() {
+    setEncodeResult(null)
+    setEncodeError(null)
+  }
 
   function handleFileChange(newFile) {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
     setFile(newFile)
     setPreviewUrl(newFile?.type.startsWith('image/') ? URL.createObjectURL(newFile) : null)
+    clearEncode()
+  }
+
+  function handleRedundancyChange(value) {
+    setRedundancy(value)
+    clearEncode()
+  }
+
+  async function handleEncode() {
+    setEncoding(true)
+    clearEncode()
+    try {
+      setEncodeResult(await encode(file, redundancy / 100))
+    } catch (err) {
+      setEncodeError(errorMessage(err))
+    } finally {
+      setEncoding(false)
+    }
   }
 
   return (
@@ -29,7 +61,10 @@ function App() {
             file={file}
             onFileChange={handleFileChange}
             redundancy={redundancy}
-            onRedundancyChange={setRedundancy}
+            onRedundancyChange={handleRedundancyChange}
+            onEncode={handleEncode}
+            canEncode={canEncode}
+            encoding={encoding}
           />
           {previewUrl && <ImagePreview src={previewUrl} caption="Original" />}
         </Section>
@@ -38,7 +73,14 @@ function App() {
           title="Encode results"
           description="How the file was turned into DNA strands."
         >
-          <p className="placeholder">Encoding stats and strand preview go here.</p>
+          {encodeError && <p className="error-box">{encodeError}</p>}
+          {encodeResult ? (
+            <EncodeResults result={encodeResult} />
+          ) : (
+            !encodeError && (
+              <p className="placeholder">Pick a file and press Encode to see the results.</p>
+            )
+          )}
         </Section>
         <Section
           step={3}

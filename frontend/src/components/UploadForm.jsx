@@ -1,11 +1,14 @@
-const MAX_FILE_SIZE = 50 * 1024
+import { MAX_FILE_SIZE, formatSize } from '../format.js'
 
-function formatSize(bytes) {
-  if (bytes < 1024) return `${bytes} B`
-  return `${(bytes / 1024).toFixed(1)} KB`
-}
-
-function UploadForm({ file, onFileChange, redundancy, onRedundancyChange }) {
+function UploadForm({
+  file,
+  onFileChange,
+  redundancy,
+  onRedundancyChange,
+  onEncode,
+  canEncode,
+  encoding,
+}) {
   const tooBig = file && file.size > MAX_FILE_SIZE
 
   function handleFile(event) {
@@ -49,6 +52,17 @@ function UploadForm({ file, onFileChange, redundancy, onRedundancyChange }) {
         <p className="field-hint">
           Extra strands added so the file survives errors. 10% is a good start.
         </p>
+      </div>
+
+      <div className="form-actions">
+        <button
+          type="button"
+          className="button primary"
+          onClick={onEncode}
+          disabled={!canEncode || encoding}
+        >
+          {encoding ? 'Encoding…' : 'Encode to DNA'}
+        </button>
       </div>
     </div>
   )
